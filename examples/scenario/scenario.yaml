@@ -1,0 +1,23 @@
+name: "API Load Test"
+concurrency: 50
+duration: "30s"
+requests:
+  - name: "Get Users"
+    method: GET
+    url: "http://localhost:8080/api/users"
+    headers:
+      Authorization: "Bearer token123"
+    weight: 60
+
+  - name: "Create User"
+    method: POST
+    url: "http://localhost:8080/api/users"
+    headers:
+      Content-Type: "application/json"
+    body: '{"name": "test", "email": "test@example.com"}'
+    weight: 30
+
+  - name: "Health Check"
+    method: GET
+    url: "http://localhost:8080/health"
+    weight: 10
