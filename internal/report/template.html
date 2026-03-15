@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>go-loadtest Report</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0f172a; color: #e2e8f0; padding: 2rem; }
+  h1 { color: #38bdf8; font-size: 1.8rem; margin-bottom: 0.25rem; }
+  .subtitle { color: #94a3b8; margin-bottom: 2rem; font-size: 0.9rem; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+  .card { background: #1e293b; border-radius: 0.75rem; padding: 1.25rem; border: 1px solid #334155; }
+  .card-label { font-size: 0.75rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.25rem; }
+  .card-value { font-size: 1.5rem; font-weight: 700; color: #f1f5f9; }
+  .card-value.green { color: #4ade80; }
+  .card-value.red { color: #f87171; }
+  .card-value.blue { color: #60a5fa; }
+  .section { background: #1e293b; border-radius: 0.75rem; padding: 1.5rem; border: 1px solid #334155; margin-bottom: 1.5rem; }
+  .section h2 { color: #38bdf8; font-size: 1rem; margin-bottom: 1rem; text-transform: uppercase; letter-spacing: 0.1em; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; padding: 0.5rem 0.75rem; font-size: 0.75rem; color: #94a3b8; text-transform: uppercase; border-bottom: 1px solid #334155; }
+  td { padding: 0.5rem 0.75rem; border-bottom: 1px solid #1e293b; font-variant-numeric: tabular-nums; }
+  tr:last-child td { border-bottom: none; }
+  .bar-container { display: flex; align-items: center; gap: 0.75rem; }
+  .bar-track { flex: 1; background: #0f172a; border-radius: 999px; height: 8px; overflow: hidden; }
+  .bar-fill { height: 100%; background: linear-gradient(90deg, #3b82f6, #06b6d4); border-radius: 999px; transition: width 0.3s; }
+  .status-badge { display: inline-block; padding: 0.15rem 0.5rem; border-radius: 0.25rem; font-size: 0.8rem; font-weight: 600; }
+  .s2xx { background: #14532d; color: #4ade80; }
+  .s3xx { background: #422006; color: #fb923c; }
+  .s4xx { background: #451a03; color: #fbbf24; }
+  .s5xx { background: #4c0519; color: #f87171; }
+  .serr { background: #3b0764; color: #e879f9; }
+  footer { text-align: center; color: #475569; font-size: 0.8rem; margin-top: 2rem; }
+</style>
+</head>
+<body>
+<h1>🔥 go-loadtest Results</h1>
+<p class="subtitle">Generated on {{now}} &nbsp;·&nbsp; Target: <strong>{{.URL}}</strong></p>
+
+<div class="grid">
+  <div class="card">
+    <div class="card-label">Total Requests</div>
+    <div class="card-value blue">{{formatInt .Summary.TotalRequests}}</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Successful</div>
+    <div class="card-value green">{{formatInt .Summary.SuccessCount}}</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Failed</div>
+    <div class="card-value {{if gt .Summary.ErrorCount 0}}red{{else}}green{{end}}">{{formatInt .Summary.ErrorCount}}</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Throughput</div>
+    <div class="card-value blue">{{printf "%.2f" .Summary.Throughput}} req/s</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Duration</div>
+    <div class="card-value">{{printf "%.2fs" .Summary.Elapsed.Seconds}}</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Concurrency</div>
+    <div class="card-value">{{.Concurrency}}</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Data Transferred</div>
+    <div class="card-value">{{formatBytes .Summary.TotalBytes}}</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Avg Latency</div>
+    <div class="card-value">{{formatLatency .Summary.HistSnap.Avg}}</div>
+  </div>
+</div>
+
+<div class="section">
+  <h2>Latency Percentiles</h2>
+  <table>
+    <tr><th>Percentile</th><th>Latency</th><th style="width:50%">Distribution</th></tr>
+    {{range .PercentileRows}}
+    <tr>
+      <td>{{.Label}}</td>
+      <td>{{formatLatency .Value}}</td>
+      <td>
+        <div class="bar-container">
+          <div class="bar-track"><div class="bar-fill" style="width:{{barWidth .Value $.Summary.HistSnap.Max}}%"></div></div>
+        </div>
+      </td>
+    </tr>
+    {{end}}
+  </table>
+</div>
+
+<div class="section">
+  <h2>Status Codes</h2>
+  <table>
+    <tr><th>Class</th><th>Count</th><th>Percentage</th></tr>
+    {{if gt .Summary.Status2xx 0}}
+    <tr><td><span class="status-badge s2xx">2xx</span></td><td>{{formatInt .Summary.Status2xx}}</td><td>{{formatPct .Summary.Status2xx .Summary.TotalRequests}}%</td></tr>
+    {{end}}
+    {{if gt .Summary.Status3xx 0}}
+    <tr><td><span class="status-badge s3xx">3xx</span></td><td>{{formatInt .Summary.Status3xx}}</td><td>{{formatPct .Summary.Status3xx .Summary.TotalRequests}}%</td></tr>
+    {{end}}
+    {{if gt .Summary.Status4xx 0}}
+    <tr><td><span class="status-badge s4xx">4xx</span></td><td>{{formatInt .Summary.Status4xx}}</td><td>{{formatPct .Summary.Status4xx .Summary.TotalRequests}}%</td></tr>
+    {{end}}
+    {{if gt .Summary.Status5xx 0}}
+    <tr><td><span class="status-badge s5xx">5xx</span></td><td>{{formatInt .Summary.Status5xx}}</td><td>{{formatPct .Summary.Status5xx .Summary.TotalRequests}}%</td></tr>
+    {{end}}
+    {{if gt .Summary.ErrorCount 0}}
+    <tr><td><span class="status-badge serr">err</span></td><td>{{formatInt .Summary.ErrorCount}}</td><td>{{formatPct .Summary.ErrorCount .Summary.TotalRequests}}%</td></tr>
+    {{end}}
+  </table>
+</div>
+
+<footer>go-loadtest &nbsp;·&nbsp; High-performance HTTP load testing tool</footer>
+</body>
+</html>
